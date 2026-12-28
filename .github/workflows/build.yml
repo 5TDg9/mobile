@@ -1,7 +1,7 @@
 name: Builds
 
-# Manual runs build everything. Automated runs only build the platforms whose native code changed;
-# a pubspec change can bump a plugin's native code, so it builds both.
+# Fork-only manual Android test builds against the documented production host.
+# This workflow change is intentionally not part of the feature pull request.
 on:
   workflow_dispatch:
   push:
@@ -70,10 +70,10 @@ jobs:
           IOS: ${{ steps.filter.outputs.ios == 'true' }}
         run: |
           include='[]'
-          if [ "$MANUAL" = true ] || [ "$ANDROID" = true ]; then
+          if [ "$MANUAL" != true ] && [ "$ANDROID" = true ]; then
             include=$(jq -c '. + [{"target": "appbundle --debug", "os": "ubuntu-latest"}]' <<< "$include")
           fi
-          if [ "$MANUAL" = true ] || [ "$IOS" = true ]; then
+          if [ "$MANUAL" != true ] && [ "$IOS" = true ]; then
             include=$(jq -c '. + [{"target": "ios --no-codesign", "os": "macos-26"}]' <<< "$include")
           fi
           if [ "$MANUAL" = true ]; then
@@ -117,7 +117,7 @@ jobs:
       - name: Code generation
         run: dart run build_runner build
 
-      - run: flutter build ${{ matrix.target }}
+      - run: flutter build ${{ matrix.target }} --dart-define=LICHESS_HOST=lichess.org
 
       - name: Upload debug APK
         if: github.event_name == 'workflow_dispatch' && matrix.target == 'apk --debug'
