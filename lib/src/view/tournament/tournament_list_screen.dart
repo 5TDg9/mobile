@@ -57,7 +57,9 @@ class _TournamentListScreenState()
   late final TabController _tabController;
   final _searchController = TextEditingController();
   String _searchQuery = '';
-  Speed? _speed;
+  ISet<Speed> _selectedSpeeds = const ISetConst({});
+  // An empty selection accepts every tournament; null represents no maximum rating.
+  ISet<int?> _selectedRatingLimits = const ISetConst({});
 
   static const _speeds = [
     Speed.bullet,
@@ -91,6 +93,18 @@ class _TournamentListScreenState()
   @override
   Widget build(BuildContext context) {
     final tournamentAsync = ref.watch(tournamentsProvider);
+    final tournaments = tournamentAsync.value;
+    final ratingLimits = <int>{
+      ..._selectedRatingLimits.whereType<int>(),
+      if (tournaments != null)
+        for (final tournament in [
+          ...tournaments.finished,
+          ...tournaments.started,
+          ...tournaments.created,
+        ])
+          if (tournament.isSupportedInApp && tournament.meta.maxRating != null)
+            tournament.meta.maxRating!,
+    }.toList()..sort();
 
     return FocusDetector(
       onFocusRegained: () {
@@ -137,12 +151,53 @@ class _TournamentListScreenState()
                   child: Row(
                     spacing: 8.0,
                     children: [
-                      for (final speed in [null, ..._speeds])
+                      PlatformChoiceChip(
+                        label: const Text('All'),
+                        multiple: true,
+                        selected: _selectedSpeeds.isEmpty,
+                        onSelected: (_) => setState(() => _selectedSpeeds = const ISetConst({})),
+                      ),
+                      for (final speed in _speeds)
                         PlatformChoiceChip(
-                          label: Text(speed?.label(context.l10n) ?? 'All'),
-                          selected: _speed == speed,
-                          onSelected: (selected) =>
-                              setState(() => _speed = selected ? speed : null),
+                          label: Text(speed.label(context.l10n)),
+                          multiple: true,
+                          selected: _selectedSpeeds.contains(speed),
+                          onSelected: (selected) => setState(() {
+                            _selectedSpeeds = selected
+                                ? _selectedSpeeds.add(speed)
+                                : _selectedSpeeds.remove(speed);
+                          }),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Row(
+                    spacing: 8.0,
+                    children: [
+                      PlatformChoiceChip(
+                        label: const Text('Any rating'),
+                        multiple: true,
+                        selected: _selectedRatingLimits.isEmpty,
+                        onSelected: (_) =>
+                            setState(() => _selectedRatingLimits = const ISetConst({})),
+                      ),
+                      for (final limit in [null, ...ratingLimits])
+                        PlatformChoiceChip(
+                          label: Text(limit == null ? 'No cap' : '≤$limit'),
+                          tooltip: limit == null ? 'No maximum rating' : 'Maximum rating $limit',
+                          multiple: true,
+                          selected: _selectedRatingLimits.contains(limit),
+                          onSelected: (selected) => setState(() {
+                            _selectedRatingLimits = selected
+                                ? _selectedRatingLimits.add(limit)
+                                : _selectedRatingLimits.remove(limit);
+                          }),
                         ),
                     ],
                   ),
@@ -160,7 +215,8 @@ class _TournamentListScreenState()
                           _ViewMode.upcoming => value.created,
                         },
                         viewMode: mode,
-                        speed: _speed,
+                        speeds: _selectedSpeeds,
+                        ratingLimits: _selectedRatingLimits,
                         searchQuery: _searchQuery,
                       ),
                   ],
@@ -221,7 +277,8 @@ class const FeaturedTournamentsWidget({
 class const _TournamentListBody({
   required final IList<LightTournament> tournaments,
   required final _ViewMode viewMode,
-  required final Speed? speed,
+  required final ISet<Speed> speeds,
+  required final ISet<int?> ratingLimits,
   required final String searchQuery,
 }) extends ConsumerStatefulWidget {
   @override
@@ -238,7 +295,10 @@ class _TournamentListBodyState() extends ConsumerState<_TournamentListBody> {
 
     for (final tournament in widget.tournaments) {
       if (!tournament.isSupportedInApp ||
-          (widget.speed != null && tournament.meta.timeIncrement.speed != widget.speed) ||
+          (widget.speeds.isNotEmpty &&
+              !widget.speeds.contains(tournament.meta.timeIncrement.speed)) ||
+          (widget.ratingLimits.isNotEmpty &&
+              !widget.ratingLimits.contains(tournament.meta.maxRating)) ||
           !tournament.meta.fullName.toLowerCase().contains(widget.searchQuery)) {
         continue;
       }

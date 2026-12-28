@@ -11,12 +11,13 @@ import '../../test_provider_scope.dart';
 
 void main() {
   group('Tournament list screen', () {
-    MockClient mockClient() => MockClient((request) {
-      if (request.url.path == '/api/tournament') {
-        return mockResponse(kTournamentApiResponse, 200);
-      }
-      return mockResponse('', 404);
-    });
+    MockClient mockClient({String tournamentResponse = kTournamentApiResponse}) =>
+        MockClient((request) {
+          if (request.url.path == '/api/tournament') {
+            return mockResponse(tournamentResponse, 200);
+          }
+          return mockResponse('', 404);
+        });
 
     testWidgets('Displays tournament list', (WidgetTester tester) async {
       final app = await makeTestProviderScopeApp(
@@ -110,6 +111,18 @@ void main() {
       expect(find.text('Hourly Crazyhouse Arena'), findsOneWidget);
       expect(find.text('Team Battle Arena'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Blitz'));
+      await tester.tap(find.text('Blitz').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('<=2000 SuperBlitz Arena'), findsOneWidget);
+      expect(find.text('Hourly Crazyhouse Arena'), findsOneWidget);
+      expect(find.text('Team Battle Arena'), findsOneWidget);
+
+      await tester.tap(find.text('Blitz').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('<=2000 SuperBlitz Arena'), findsNothing);
+      expect(find.text('Hourly Crazyhouse Arena'), findsOneWidget);
+
       await tester.tap(find.text('Upcoming').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Hourly UltraBullet Arena'), findsNothing);
@@ -163,6 +176,75 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('<=2000 SuperBlitz Arena'), findsOneWidget);
       expect(find.text('Team Battle Arena'), findsNothing);
+    }, variant: kPlatformVariant);
+
+    testWidgets('Filters by actual maximum rating across tabs and combines with speed', (
+      WidgetTester tester,
+    ) async {
+      final app = await makeTestProviderScopeApp(
+        tester,
+        home: const TournamentListScreen(),
+        overrides: {
+          httpClientFactoryProvider: httpClientFactoryProvider.overrideWith((ref) {
+            return FakeHttpClientFactory(
+              () => mockClient(
+                tournamentResponse: kTournamentApiResponse.replaceFirst(
+                  '<=2000 SuperBlitz Arena',
+                  'Capped Blitz Arena',
+                ),
+              ),
+            );
+          }),
+        },
+      );
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('≤2000'));
+      await tester.tap(find.text('≤2000').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Capped Blitz Arena'), findsOneWidget);
+      expect(find.text('Hourly Crazyhouse Arena'), findsNothing);
+
+      await tester.ensureVisible(find.text('No cap'));
+      await tester.tap(find.text('No cap').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Capped Blitz Arena'), findsOneWidget);
+      expect(find.text('Hourly Crazyhouse Arena'), findsOneWidget);
+
+      await tester.enterText(find.byType(EditableText), 'capped');
+      await tester.pumpAndSettle();
+      expect(find.text('Capped Blitz Arena'), findsOneWidget);
+      expect(find.text('Hourly Crazyhouse Arena'), findsNothing);
+      await tester.tap(find.byTooltip('Clear').hitTestable());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Bullet').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Capped Blitz Arena'), findsNothing);
+      expect(find.text('Hourly Crazyhouse Arena'), findsOneWidget);
+
+      await tester.tap(find.text('All').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('≤1300'));
+      await tester.tap(find.text('≤1300').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Upcoming').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('<=1300 Rapid Arena'), findsOneWidget);
+      expect(find.text('Hourly UltraBullet Arena'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('No cap'));
+      await tester.tap(find.text('No cap').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('<=1300 Rapid Arena'), findsOneWidget);
+      expect(find.text('Hourly UltraBullet Arena'), findsNothing);
+
+      await tester.ensureVisible(find.text('Any rating'));
+      await tester.tap(find.text('Any rating').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('<=1300 Rapid Arena'), findsOneWidget);
+      expect(find.text('Hourly UltraBullet Arena'), findsOneWidget);
     }, variant: kPlatformVariant);
   });
 }
