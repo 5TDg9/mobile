@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:lichess_mobile/src/model/common/chess.dart';
+import 'package:lichess_mobile/src/model/common/speed.dart';
+import 'package:lichess_mobile/src/model/tournament/tournament_filter_storage.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/view/tournament/tournament_list_screen.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
@@ -118,6 +121,7 @@ void main() {
       expect(find.text('Hourly Crazyhouse Arena'), findsOneWidget);
       expect(find.text('Team Battle Arena'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Blitz'));
       await tester.tap(find.text('Blitz').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('<=2000 SuperBlitz Arena'), findsNothing);
@@ -135,8 +139,8 @@ void main() {
       expect(find.text('<=1300 Rapid Arena'), findsOneWidget);
       expect(find.text('Hourly UltraBullet Arena'), findsNothing);
 
-      await tester.ensureVisible(find.text('All'));
-      await tester.tap(find.text('All').hitTestable());
+      await tester.ensureVisible(find.text('Time control'));
+      await tester.tap(find.text('Time control').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Hourly UltraBullet Arena'), findsOneWidget);
       expect(find.text('<=1300 Rapid Arena'), findsOneWidget);
@@ -167,6 +171,7 @@ void main() {
       expect(find.text('Team Battle Arena'), findsOneWidget);
       expect(find.text('Hourly Crazyhouse Arena'), findsNothing);
 
+      await tester.ensureVisible(find.text('Blitz'));
       await tester.tap(find.text('Blitz').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('No results'), findsOneWidget);
@@ -206,8 +211,8 @@ void main() {
       expect(find.text('Capped Blitz Arena'), findsOneWidget);
       expect(find.text('Hourly Crazyhouse Arena'), findsNothing);
 
-      await tester.ensureVisible(find.text('No cap'));
-      await tester.tap(find.text('No cap').hitTestable());
+      await tester.ensureVisible(find.text('Unlimited'));
+      await tester.tap(find.text('Unlimited').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Capped Blitz Arena'), findsOneWidget);
       expect(find.text('Hourly Crazyhouse Arena'), findsOneWidget);
@@ -224,7 +229,8 @@ void main() {
       expect(find.text('Capped Blitz Arena'), findsNothing);
       expect(find.text('Hourly Crazyhouse Arena'), findsOneWidget);
 
-      await tester.tap(find.text('All').hitTestable());
+      await tester.ensureVisible(find.text('Time control'));
+      await tester.tap(find.text('Time control').hitTestable());
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('≤1300'));
       await tester.tap(find.text('≤1300').hitTestable());
@@ -234,17 +240,70 @@ void main() {
       expect(find.text('<=1300 Rapid Arena'), findsOneWidget);
       expect(find.text('Hourly UltraBullet Arena'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('No cap'));
-      await tester.tap(find.text('No cap').hitTestable());
+      await tester.ensureVisible(find.text('Unlimited'));
+      await tester.tap(find.text('Unlimited').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('<=1300 Rapid Arena'), findsOneWidget);
       expect(find.text('Hourly UltraBullet Arena'), findsNothing);
 
-      await tester.ensureVisible(find.text('Any rating'));
-      await tester.tap(find.text('Any rating').hitTestable());
+      await tester.ensureVisible(find.text('Rating filter'));
+      await tester.tap(find.text('Rating filter').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('<=1300 Rapid Arena'), findsOneWidget);
       expect(find.text('Hourly UltraBullet Arena'), findsOneWidget);
+    }, variant: kPlatformVariant);
+    testWidgets('Restores and saves tournament filters and combines variants with other filters', (
+      WidgetTester tester,
+    ) async {
+      final app = await makeTestProviderScopeApp(
+        tester,
+        home: const TournamentListScreen(),
+        defaultPreferences: {
+          TournamentFilterStorage.storageKey:
+              '{"speeds":["bullet"],"ratingLimits":[null],"variants":["standard"],"search":"Team"}',
+        },
+        overrides: {
+          httpClientFactoryProvider: httpClientFactoryProvider.overrideWith((ref) {
+            return FakeHttpClientFactory(mockClient);
+          }),
+        },
+      );
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      expect(find.text('Team'), findsOneWidget);
+      expect(find.text('Team Battle Arena'), findsOneWidget);
+      expect(find.text('Hourly Crazyhouse Arena'), findsNothing);
+      expect(find.text('<=2000 SuperBlitz Arena'), findsNothing);
+
+      await tester.tap(find.byTooltip('Clear').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Team Battle Arena'), findsOneWidget);
+      expect(find.text('Hourly Crazyhouse Arena'), findsNothing);
+
+      await tester.ensureVisible(find.text('Crazyhouse'));
+      await tester.tap(find.text('Crazyhouse').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Team Battle Arena'), findsOneWidget);
+      expect(find.text('Hourly Crazyhouse Arena'), findsOneWidget);
+      final saved = TournamentFilterStorage.load();
+      expect(saved.speeds.contains(Speed.bullet), isTrue);
+      expect(saved.ratingLimits.contains(null), isTrue);
+      expect(saved.variants.contains(Variant.standard), isTrue);
+      expect(saved.variants.contains(Variant.crazyhouse), isTrue);
+      expect(saved.search, isEmpty);
+
+      await tester.ensureVisible(find.text('Standard'));
+      await tester.tap(find.text('Standard').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Team Battle Arena'), findsNothing);
+      expect(find.text('Hourly Crazyhouse Arena'), findsOneWidget);
+      expect(TournamentFilterStorage.load().variants.contains(Variant.standard), isFalse);
+
+      await tester.ensureVisible(find.text('Variants'));
+      await tester.tap(find.text('Variants').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Team Battle Arena'), findsOneWidget);
+      expect(TournamentFilterStorage.load().variants, isEmpty);
     }, variant: kPlatformVariant);
   });
 }

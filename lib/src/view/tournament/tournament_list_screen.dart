@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/common/speed.dart';
 import 'package:lichess_mobile/src/model/tournament/tournament.dart';
+import 'package:lichess_mobile/src/model/tournament/tournament_filter_storage.dart';
 import 'package:lichess_mobile/src/model/tournament/tournament_providers.dart';
 import 'package:lichess_mobile/src/styles/icon_extensions.dart';
 import 'package:lichess_mobile/src/styles/lichess_colors.dart';
@@ -60,6 +63,7 @@ class _TournamentListScreenState()
   ISet<Speed> _selectedSpeeds = const ISetConst({});
   // An empty selection accepts every tournament; null represents no maximum rating.
   ISet<int?> _selectedRatingLimits = const ISetConst({});
+  ISet<Variant> _selectedVariants = const ISetConst({});
 
   static const _speeds = [
     Speed.bullet,
@@ -73,6 +77,12 @@ class _TournamentListScreenState()
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, initialIndex: 1, vsync: this);
+    final prefs = TournamentFilterStorage.load();
+    _selectedSpeeds = prefs.speeds;
+    _selectedRatingLimits = prefs.ratingLimits;
+    _selectedVariants = prefs.variants;
+    _searchController.text = prefs.search;
+    _searchQuery = prefs.search.trim().toLowerCase();
   }
 
   @override
@@ -80,6 +90,18 @@ class _TournamentListScreenState()
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _updateFilters(VoidCallback update) {
+    setState(update);
+    unawaited(
+      TournamentFilterStorage.save((
+        speeds: _selectedSpeeds,
+        ratingLimits: _selectedRatingLimits,
+        variants: _selectedVariants,
+        search: _searchController.text,
+      )),
+    );
   }
 
   void setViewMode(_ViewMode mode) {
@@ -136,10 +158,11 @@ class _TournamentListScreenState()
                 child: PlatformSearchBar(
                   controller: _searchController,
                   hintText: context.l10n.searchSearch,
-                  onChanged: (term) => setState(() => _searchQuery = term.trim().toLowerCase()),
+                  onChanged: (term) =>
+                      _updateFilters(() => _searchQuery = term.trim().toLowerCase()),
                   onClear: () {
                     _searchController.clear();
-                    setState(() => _searchQuery = '');
+                    _updateFilters(() => _searchQuery = '');
                   },
                 ),
               ),
@@ -152,17 +175,19 @@ class _TournamentListScreenState()
                     spacing: 8.0,
                     children: [
                       PlatformChoiceChip(
-                        label: const Text('All'),
+                        label: Text(context.l10n.timeControl),
+                        tooltip: context.l10n.reset,
                         multiple: true,
                         selected: _selectedSpeeds.isEmpty,
-                        onSelected: (_) => setState(() => _selectedSpeeds = const ISetConst({})),
+                        onSelected: (_) =>
+                            _updateFilters(() => _selectedSpeeds = const ISetConst({})),
                       ),
                       for (final speed in _speeds)
                         PlatformChoiceChip(
                           label: Text(speed.label(context.l10n)),
                           multiple: true,
                           selected: _selectedSpeeds.contains(speed),
-                          onSelected: (selected) => setState(() {
+                          onSelected: (selected) => _updateFilters(() {
                             _selectedSpeeds = selected
                                 ? _selectedSpeeds.add(speed)
                                 : _selectedSpeeds.remove(speed);
@@ -181,22 +206,54 @@ class _TournamentListScreenState()
                     spacing: 8.0,
                     children: [
                       PlatformChoiceChip(
-                        label: const Text('Any rating'),
+                        label: Text(context.l10n.ratingFilter),
+                        tooltip: context.l10n.reset,
                         multiple: true,
                         selected: _selectedRatingLimits.isEmpty,
                         onSelected: (_) =>
-                            setState(() => _selectedRatingLimits = const ISetConst({})),
+                            _updateFilters(() => _selectedRatingLimits = const ISetConst({})),
                       ),
                       for (final limit in [null, ...ratingLimits])
                         PlatformChoiceChip(
-                          label: Text(limit == null ? 'No cap' : '≤$limit'),
-                          tooltip: limit == null ? 'No maximum rating' : 'Maximum rating $limit',
+                          label: Text(limit == null ? context.l10n.unlimited : '≤$limit'),
+                          tooltip: limit == null ? null : context.l10n.maxRatingX(limit.toString()),
                           multiple: true,
                           selected: _selectedRatingLimits.contains(limit),
-                          onSelected: (selected) => setState(() {
+                          onSelected: (selected) => _updateFilters(() {
                             _selectedRatingLimits = selected
                                 ? _selectedRatingLimits.add(limit)
                                 : _selectedRatingLimits.remove(limit);
+                          }),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Row(
+                    spacing: 8.0,
+                    children: [
+                      PlatformChoiceChip(
+                        label: Text(context.l10n.variants),
+                        tooltip: context.l10n.reset,
+                        multiple: true,
+                        selected: _selectedVariants.isEmpty,
+                        onSelected: (_) =>
+                            _updateFilters(() => _selectedVariants = const ISetConst({})),
+                      ),
+                      for (final variant in playSupportedVariants)
+                        PlatformChoiceChip(
+                          label: Text(variant.label(context.l10n)),
+                          multiple: true,
+                          selected: _selectedVariants.contains(variant),
+                          onSelected: (selected) => _updateFilters(() {
+                            _selectedVariants = selected
+                                ? _selectedVariants.add(variant)
+                                : _selectedVariants.remove(variant);
                           }),
                         ),
                     ],
@@ -217,6 +274,7 @@ class _TournamentListScreenState()
                         viewMode: mode,
                         speeds: _selectedSpeeds,
                         ratingLimits: _selectedRatingLimits,
+                        variants: _selectedVariants,
                         searchQuery: _searchQuery,
                       ),
                   ],
@@ -279,6 +337,7 @@ class const _TournamentListBody({
   required final _ViewMode viewMode,
   required final ISet<Speed> speeds,
   required final ISet<int?> ratingLimits,
+  required final ISet<Variant> variants,
   required final String searchQuery,
 }) extends ConsumerStatefulWidget {
   @override
@@ -299,6 +358,7 @@ class _TournamentListBodyState() extends ConsumerState<_TournamentListBody> {
               !widget.speeds.contains(tournament.meta.timeIncrement.speed)) ||
           (widget.ratingLimits.isNotEmpty &&
               !widget.ratingLimits.contains(tournament.meta.maxRating)) ||
+          (widget.variants.isNotEmpty && !widget.variants.contains(tournament.meta.variant)) ||
           !tournament.meta.fullName.toLowerCase().contains(widget.searchQuery)) {
         continue;
       }
