@@ -8,7 +8,7 @@ permissions: read-all
 
 jobs:
   preview:
-    name: Build iOS visual previews for Android
+    name: Build iOS 26+ visual preview for Android
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -45,15 +45,10 @@ jobs:
           flutter build apk --debug --target lib/device_preview_main.dart --dart-define=LICHESS_HOST=lichess.org --dart-define=ARENA_IOS_PREVIEW=true --dart-define=ARENA_IOS_CLASSIC=false
           cp build/app/outputs/flutter-apk/app-debug.apk preview-apks/lichess-ios-liquid-glass-preview.apk
 
-      - name: Build classic iOS preview APK
-        run: |
-          flutter build apk --debug --target lib/device_preview_main.dart --dart-define=LICHESS_HOST=lichess.org --dart-define=ARENA_IOS_PREVIEW=true --dart-define=ARENA_IOS_CLASSIC=true
-          cp build/app/outputs/flutter-apk/app-debug.apk preview-apks/lichess-ios-classic-preview.apk
-
-      - name: Upload preview APKs
+      - name: Upload Liquid Glass preview APK
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: lichess-ios-preview-apks
+          name: lichess-ios-liquid-glass-preview-apk
           path: preview-apks/*.apk
           if-no-files-found: error
           retention-days: 7

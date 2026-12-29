@@ -147,6 +147,8 @@ class _TournamentListScreenState()
             ),
           ],
           bottom: PlatformTabBar(
+            // Fixed header: test a flat capsule instead of the floating glass background.
+            glass: false,
             controller: _tabController,
             tabs: [for (final mode in _ViewMode.values) mode.l10n(context)],
           ),
