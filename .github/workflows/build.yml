@@ -31,6 +31,11 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Apply Device Preview compatibility shim
+        run: |
+          python3 tool/patch_device_preview.py
+          flutter pub get
+
       - name: Code generation
         run: dart run build_runner build
 
