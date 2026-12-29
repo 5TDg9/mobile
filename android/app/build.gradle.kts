@@ -7,8 +7,7 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
-    id("com.google.firebase.crashlytics")
+    // The fork-only preview APK is not registered with Firebase.
 }
 
 val keystoreProperties = Properties()
@@ -63,7 +62,7 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         debug {
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".debug.preview"
         }
     }
 

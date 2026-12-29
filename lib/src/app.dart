@@ -95,7 +95,10 @@ class _AppState() extends ConsumerState<Application> {
     // before any service has a chance to emit.
     ref.read(uiEventCoordinatorProvider).start();
     ref.read(appLogServiceProvider).start();
-    ref.read(notificationServiceProvider).start();
+    // The isolated preview APK has no Firebase registration.
+    if (!const bool.fromEnvironment('ARENA_IOS_PREVIEW')) {
+      ref.read(notificationServiceProvider).start();
+    }
     ref.read(messageServiceProvider).start();
     ref.read(challengeServiceProvider).start();
     ref.read(accountServiceProvider).start();

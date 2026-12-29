@@ -67,82 +67,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
-            <!-- App Links verified against https://lichess.org/.well-known/assetlinks.json -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="https" android:host="lichess.org" />
-
-                <data android:pathPattern="/training/....." />
-                <data android:pathPattern="/study/........" />
-                <data android:pathPattern="/study/......../........" />
-                <data android:pathPattern="/tournament/........" />
-
-                <!--
-                  User profile links: /@/<username> where usernames are 2–30 chars.
-                  Fixed-length patterns are used instead of /@/.* to exclude sub-paths
-                  like /@/username/blog/... which are not supported in the app.
-                  pathPattern matches the full path so /@/.. only matches a 2-char username,
-                  not /@/username/blog/slug/id.
-                -->
-                <data android:pathPattern="/@/.." />
-                <data android:pathPattern="/@/..." />
-                <data android:pathPattern="/@/...." />
-                <data android:pathPattern="/@/....." />
-                <data android:pathPattern="/@/......" />
-                <data android:pathPattern="/@/......." />
-                <data android:pathPattern="/@/........" />
-                <data android:pathPattern="/@/........." />
-                <data android:pathPattern="/@/.........." />
-                <data android:pathPattern="/@/..........." />
-                <data android:pathPattern="/@/............" />
-                <data android:pathPattern="/@/............." />
-                <data android:pathPattern="/@/.............." />
-                <data android:pathPattern="/@/..............." />
-                <data android:pathPattern="/@/................" />
-                <data android:pathPattern="/@/................." />
-                <data android:pathPattern="/@/.................." />
-                <data android:pathPattern="/@/..................." />
-                <data android:pathPattern="/@/...................." />
-                <data android:pathPattern="/@/....................." />
-                <data android:pathPattern="/@/......................" />
-                <data android:pathPattern="/@/......................." />
-                <data android:pathPattern="/@/........................" />
-                <data android:pathPattern="/@/........................." />
-                <data android:pathPattern="/@/.........................." />
-                <data android:pathPattern="/@/..........................." />
-                <data android:pathPattern="/@/............................" />
-                <data android:pathPattern="/@/............................." />
-                <data android:pathPattern="/@/.............................." />
-                <data android:pathPattern="/tv/.*" />
-
-                <data android:pathPattern="/broadcast/.*/.*/........" />
-                <data android:pathPattern="/broadcast/.*/.*/......../........" />
-
-                <!-- Board editor: bare /editor and /editor/<fen> (FEN ranks contain '/'). -->
-                <data android:pathPattern="/editor" />
-                <data android:pathPattern="/editor/.*" />
-
-                <!-- Game or challenge link: /game/<id>, optionally with a color POV. -->
-                <data android:pathPattern="/game/........" />
-                <data android:pathPattern="/game/......../black" />
-                <data android:pathPattern="/game/......../white" />
-
-                <!--
-                  Legacy game or challenge link: any 8-char path (e.g. /abcd1234).
-                  pathPattern cannot exclude known static 8-char routes (e.g. /analysis,
-                  /settings); the app resolver handles false positives by falling back to
-                  launchUrl. On Android 15+, exclusions are enforced server-side via
-                  dynamic_app_link_components in assetlinks.json.
-                -->
-                <data android:pathPattern="/........" />
-
-                <!-- Game with color POV -->
-                <data android:pathPattern="/......../black" />
-                <data android:pathPattern="/......../white" />
-            </intent-filter>
+             <!-- No web links in the isolated preview APK. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         </activity>
         <!-- OAuth custom-scheme callback receiver for flutter_appauth. We declare the intent-filter
@@ -157,7 +82,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="org.lichess.mobile" android:host="login-callback" />
+                <data android:scheme="org.lichess.mobile.preview" android:host="login-callback" />
             </intent-filter>
         </activity>
 
